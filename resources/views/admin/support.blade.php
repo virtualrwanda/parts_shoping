@@ -1,0 +1,6 @@
+@extends('admin.layouts.app')
+@section('title', 'Help & returns')
+@section('content')
+<h1>Support &amp; return requests</h1>@if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+@forelse($tickets as $ticket)<article class="card mb-3"><div class="card-body"><h2>#{{ $ticket->id }}: {{ $ticket->subject }}</h2><p>{{ $ticket->user->name }} &middot; {{ $ticket->type }} &middot; {{ $ticket->order->order_number ?? 'No order' }}</p><p>{{ $ticket->message }}</p><form action="{{ route('admin.support.respond', $ticket) }}" method="POST">@csrf @method('PUT')<label>Status</label><select name="status" class="form-select mb-2">@foreach(['open', 'reviewing', 'resolved', 'rejected'] as $status)<option value="{{ $status }}" @selected($ticket->status === $status)>{{ ucfirst($status) }}</option>@endforeach</select><label>Response to customer</label><textarea name="response" class="form-control mb-2" maxlength="5000" required>{{ $ticket->response }}</textarea><p class="text-muted">Refunds and payment reconciliation must be handled separately with the payment provider.</p><button class="btn btn-primary">Save response</button></form></div></article>@empty<p>No requests.</p>@endforelse{{ $tickets->links() }}
+@endsection

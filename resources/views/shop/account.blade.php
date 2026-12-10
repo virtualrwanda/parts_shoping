@@ -1,0 +1,8 @@
+@extends('shop.layout')
+@section('title', 'My account | PSS AUTO AND CONSTRUCTION GROUP LTD')
+@section('content')
+<span class="eyebrow">Your PSS AUTO AND CONSTRUCTION GROUP LTD</span><h1>Hello, {{ auth()->user()->name }}.</h1>
+<div class="action-row"><a class="button" href="{{ route('support.index') }}">Help &amp; returns</a><a class="button" href="{{ route('orders.index') }}">My orders</a><a class="button" href="{{ route('wishlist') }}">My wishlist</a><a class="button" href="{{ route('quotes.index') }}">Wholesale quotes</a></div>
+<div class="columns section-gap"><section class="panel"><h2>Saved delivery addresses</h2>@forelse($addresses as $address)<article class="review"><strong>{{ $address->label }}</strong><p>{{ $address->formatted }}</p><form method="POST" action="{{ route('addresses.destroy', $address) }}">@csrf @method('DELETE')<button class="small">Remove address</button></form></article>@empty<p>No saved addresses yet.</p>@endforelse</section>
+<section class="panel"><h2>Add an address</h2><form method="POST" action="{{ route('addresses.store') }}">@csrf @foreach(['label' => 'Label (home, work...)', 'recipient' => 'Recipient name', 'phone' => 'Phone', 'district' => 'District', 'sector' => 'Sector', 'street' => 'Street and landmark'] as $key => $label)<label for="{{ $key }}">{{ $label }}</label><input id="{{ $key }}" name="{{ $key }}" value="{{ old($key, $key === 'recipient' ? auth()->user()->name : '') }}" maxlength="{{ $key === 'street' ? 255 : ($key === 'phone' ? 20 : ($key === 'label' ? 50 : 100)) }}" required>@endforeach<button>Save address</button></form></section></div>
+@endsection

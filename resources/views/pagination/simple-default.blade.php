@@ -1,0 +1,1 @@
+@if($paginator->hasPages())<nav aria-label="Pagination">@if($paginator->previousPageUrl())<a href="{{ $paginator->previousPageUrl() }}">Previous</a>@endif @if($paginator->hasMorePages())<a href="{{ $paginator->nextPageUrl() }}">Next</a>@endif</nav>@endif
