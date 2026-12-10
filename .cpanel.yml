@@ -1,0 +1,4 @@
+---
+deployment:
+  tasks:
+    - /bin/bash /home/pssautor/public_html/deploy-cpanel.sh
