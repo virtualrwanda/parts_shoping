@@ -1,6 +1,9 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^mys\.pssauto\.rw(?:/|$) - [L]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule ^ https://pssauto.rw%{REQUEST_URI} [R=301,L]
     RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
     RewriteRule ^(?:app|bootstrap|config|database|resources|routes|tests|vendor|node_modules)(?:/|$) - [F,L,NC]
     RewriteRule ^(?:artisan|aim_x|composer\.(?:json|lock)|package(?:-lock)?\.json|phpunit\.xml|vite\.config\.js|deploy-cpanel\.sh|README\.md|pnpm-lock\.yaml)$ - [F,L,NC]

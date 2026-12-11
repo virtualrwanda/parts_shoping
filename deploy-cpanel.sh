@@ -74,4 +74,6 @@ cp deployment/webroot.php "$WEB/index.php.new"
 mv -f -- "$WEB/index.php.new" "$WEB/index.php"
 "$PHP" artisan queue:restart
 printf '%s\n' "$SHA" > "$BASE/deployed-commit"
+# The permanent environment is already installed with mode 600 outside public_html.
+if [ -f /home/pssautor/aima-production.env ]; then rm -- /home/pssautor/aima-production.env; fi
 echo "Deployment complete: $SHA. Backup: $BACKUP"
