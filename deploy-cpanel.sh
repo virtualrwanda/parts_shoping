@@ -7,9 +7,12 @@ BASE=/home/pssautor/pssauto
 WEB=/home/pssautor/public_html
 export PATH="/opt/cpanel/ea-php85/root/usr/bin:/opt/cpanel/composer/bin:$PATH"
 PHP=/opt/cpanel/ea-php85/root/usr/bin/php
-test "$REPO" = /home/pssautor/repositories/pssauto
-test -x "$PHP"
-for tool in git tar rsync composer flock; do command -v "$tool" >/dev/null; done
+echo "Repository: $REPO"
+test "$REPO" = /home/pssautor/repositories/pssauto || { echo 'Unexpected repository path.' >&2; exit 1; }
+test -x "$PHP" || { echo "PHP executable is unavailable: $PHP" >&2; exit 1; }
+for tool in git tar rsync composer flock; do
+  command -v "$tool" || { echo "Required deployment tool is unavailable: $tool" >&2; exit 1; }
+done
 mkdir -p "$BASE/releases" "$BASE/shared/storage" "$BASE/backups"
 exec 9>"$BASE/deploy.lock"
 flock -n 9 || { echo 'Another deployment is running.' >&2; exit 1; }
