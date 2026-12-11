@@ -10,9 +10,12 @@ PHP=/opt/cpanel/ea-php85/root/usr/bin/php
 echo "Repository: $REPO"
 test "$REPO" = /home/pssautor/repositories/pssauto || { echo 'Unexpected repository path.' >&2; exit 1; }
 test -x "$PHP" || { echo "PHP executable is unavailable: $PHP" >&2; exit 1; }
-for tool in git tar rsync composer flock; do
+for tool in git tar rsync unzip flock; do
   command -v "$tool" || { echo "Required deployment tool is unavailable: $tool" >&2; exit 1; }
 done
+COMPOSER=/opt/cpanel/composer/bin/composer
+if [ ! -f "$COMPOSER" ]; then COMPOSER=/home/pssautor/aima-composer.phar; fi
+test -f "$COMPOSER" || { echo 'Install Composer in the private account directory.' >&2; exit 1; }
 mkdir -p "$BASE/releases" "$BASE/shared/storage" "$BASE/backups"
 exec 9>"$BASE/deploy.lock"
 flock -n 9 || { echo 'Another deployment is running.' >&2; exit 1; }
@@ -46,7 +49,7 @@ if [ -f /home/pssautor/aima-initial-uploads.zip ]; then
   mv /home/pssautor/aima-initial-uploads.zip "$BACKUP/initial-uploads.zip"
 fi
 cd "$RELEASE"
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+"$PHP" "$COMPOSER" install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
 test -f public/build/manifest.json
 "$PHP" deployment/prepare.php "$BACKUP"
 "$PHP" artisan migrate --force --no-interaction
