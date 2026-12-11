@@ -10,10 +10,14 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ShopController;
 
 Route::get('/equipment', [\App\Http\Controllers\EquipmentBookingController::class, 'index'])->name('equipment.index');
-Route::get('/equipment/sign-in', fn () => redirect()->route('equipment.index'))->middleware('auth')->name('equipment.signin');
+Route::get('/equipment/sign-in', fn () => redirect()->route('equipment.index', array_filter(['listing' => request()->integer('listing')])))->middleware('auth')->name('equipment.signin');
 Route::post('/equipment', [\App\Http\Controllers\EquipmentBookingController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('equipment.store');
 
 Route::get('/', [ShopController::class, 'index'])->name('shop.home');
+Route::get('/robots.txt', [\App\Http\Controllers\SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'index'])->name('seo.sitemap');
+Route::get('/sitemap-pages.xml', [\App\Http\Controllers\SeoController::class, 'pages'])->name('seo.pages');
+Route::get('/sitemap-products-{page}.xml', [\App\Http\Controllers\SeoController::class, 'products'])->whereNumber('page')->name('seo.products');
 Route::get('/products/{product}', [\App\Http\Controllers\CustomerController::class, 'product'])->name('shop.product');
 Route::get('/compare', [\App\Http\Controllers\CustomerController::class, 'compare'])->name('compare');
 Route::post('/compare/{product}', [\App\Http\Controllers\CustomerController::class, 'addComparison'])->name('compare.add');
@@ -29,6 +33,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/signup', [AuthController::class, 'register'])->middleware('throttle:5,1');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+Route::post('/newsletter', [\App\Http\Controllers\NewsletterController::class, 'subscribe'])->middleware('throttle:5,1')->name('newsletter.subscribe');
+Route::get('/newsletter/confirm/{subscriber}', [\App\Http\Controllers\NewsletterController::class, 'confirmation'])->middleware('signed:relative')->name('newsletter.confirm');
+Route::post('/newsletter/confirm/{subscriber}', [\App\Http\Controllers\NewsletterController::class, 'confirm'])->middleware(['signed:relative', 'throttle:10,1']);
+Route::get('/newsletter/unsubscribe/{subscriber}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribePage'])->middleware('signed:relative')->name('newsletter.unsubscribe');
+Route::post('/newsletter/unsubscribe/{subscriber}', [\App\Http\Controllers\NewsletterController::class, 'unsubscribe'])->middleware(['signed:relative', 'throttle:10,1']);
 Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
 Route::post('/cart/{product}', [ShopController::class, 'add'])->name('cart.add');
 Route::patch('/cart/{product}', [ShopController::class, 'updateCart'])->name('cart.update');
@@ -62,6 +71,20 @@ use App\Http\Controllers\Admin\ActivityLogController;
 
 // Admin Routes
 Route::prefix('admin')->name('admin.')->middleware(['auth', \App\Http\Middleware\EnsureAdmin::class])->group(function () {
+    Route::get('/visitors', [\App\Http\Controllers\Admin\VisitorController::class, 'index'])->name('visitors.index');
+    Route::resource('machines', \App\Http\Controllers\Admin\MachineController::class);
+    Route::put('/hero-settings', [\App\Http\Controllers\Admin\HeroSlideController::class, 'settings'])->name('hero-slides.settings');
+    Route::resource('hero-slides', \App\Http\Controllers\Admin\HeroSlideController::class);
+    Route::middleware(\App\Http\Middleware\EnsureSuperAdmin::class)->group(function () {
+        Route::get('/email-settings', [\App\Http\Controllers\Admin\EmailSettingsController::class, 'edit'])->name('email.edit');
+        Route::put('/email-settings', [\App\Http\Controllers\Admin\EmailSettingsController::class, 'update'])->middleware('throttle:10,1')->name('email.update');
+        Route::post('/email-settings/test', [\App\Http\Controllers\Admin\EmailSettingsController::class, 'test'])->middleware('throttle:3,1')->name('email.test');
+        Route::get('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingsController::class, 'edit'])->name('payments.edit');
+        Route::put('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingsController::class, 'update'])->middleware('throttle:10,1')->name('payments.update');
+        Route::get('/administrators', [\App\Http\Controllers\Admin\AdministratorController::class, 'index'])->name('administrators.index');
+        Route::post('/administrators', [\App\Http\Controllers\Admin\AdministratorController::class, 'store'])->middleware('throttle:10,1')->name('administrators.store');
+        Route::patch('/administrators/{administrator}/revoke', [\App\Http\Controllers\Admin\AdministratorController::class, 'revoke'])->middleware('throttle:10,1')->name('administrators.revoke');
+    });
     Route::get('/support', [\App\Http\Controllers\SupportController::class, 'adminIndex'])->name('support.index');
     Route::put('/support/{ticket}', [\App\Http\Controllers\SupportController::class, 'respond'])->name('support.respond');
     Route::get('/quotes', [\App\Http\Controllers\QuoteController::class, 'adminIndex'])->name('quotes.index');

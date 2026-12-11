@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/.pnpm-store/
+/aim_x
+/node-app/
+/deployment-artifacts/

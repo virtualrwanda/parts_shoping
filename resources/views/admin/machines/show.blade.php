@@ -1,0 +1,6 @@
+@extends('admin.layouts.app')
+@section('title', 'Rental machine details')
+@section('content')
+<div class="flex flex-wrap items-center justify-between gap-3"><h1>{{ $machine->name }}</h1><a class="ui-button ui-secondary" href="{{ route('admin.machines.index') }}">Back to machines</a></div>
+<section class="ui-panel"><div class="ui-panel-body ui-grid"><div class="md:col-span-6"><img src="{{ asset('storage/'.$machine->image) }}" alt="{{ $machine->name }}" class="max-h-80 w-full rounded-xl bg-slate-50 object-contain"></div><div class="md:col-span-6"><h2>{{ config('equipment.'.$machine->machine) }}</h2><dl><dt>Hourly rate</dt><dd>{{ number_format($machine->hourly_rate) }} RWF/hour</dd><dt>Daily rate</dt><dd>{{ number_format($machine->daily_rate) }} RWF/day</dd><dt>Published</dt><dd>{{ $machine->created_at->format('d M Y') }}</dd><dt>Last updated</dt><dd>{{ $machine->updated_at->format('d M Y H:i') }}</dd></dl><div class="mt-5 flex flex-wrap gap-3"><a class="ui-button ui-primary" href="{{ route('admin.machines.edit', $machine) }}">Edit machine</a><a class="ui-button ui-outline" href="{{ route('equipment.index', ['listing' => $machine->id]) }}#booking-form">Preview booking page</a></div></div></div></section>
+@endsection

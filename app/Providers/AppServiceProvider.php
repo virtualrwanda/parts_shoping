@@ -19,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Models\Product::observe(\App\Observers\ProductNewsletterObserver::class);
         \Illuminate\Pagination\Paginator::defaultSimpleView('pagination.simple-default');
         \Illuminate\Pagination\Paginator::defaultView('pagination.default');
     }

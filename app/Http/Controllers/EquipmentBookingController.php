@@ -11,7 +11,7 @@ class EquipmentBookingController extends Controller
     public function index(Request $request)
     {
         $machines = config('equipment');
-        $listings = DB::table('machine_listings')->orderBy('name')->get();
+        $listings = DB::table('machine_listings')->whereNull('deleted_at')->orderBy('name')->get();
         $bookings = $request->user()
             ? DB::table('equipment_bookings as bookings')
                 ->leftJoin('machine_listings as models', 'models.id', '=', 'bookings.listing_id')
@@ -25,8 +25,8 @@ class EquipmentBookingController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'listing_id' => 'nullable|integer|exists:machine_listings,id',
-            'machine' => ['required', Rule::in(array_keys(config('equipment')))],
+            'listing_id' => 'required|integer|exists:machine_listings,id',
+            'machine' => ['nullable', Rule::in(array_keys(config('equipment')))],
             'location' => 'required|string|max:255',
             'activity' => 'required|string|max:255',
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now('Africa/Kigali')->toDateString()],
@@ -36,17 +36,20 @@ class EquipmentBookingController extends Controller
             'land_unit' => 'required|in:m²,ha,acres',
         ]);
 
+        DB::transaction(function () use (&$data, $request) {
         if (!empty($data['listing_id'])) {
-            $listing = DB::table('machine_listings')->where('id', $data['listing_id'])->first();
-            if (!$listing || $listing->machine !== $data['machine']) {
+            $listing = DB::table('machine_listings')->whereNull('deleted_at')->where('id', $data['listing_id'])->lockForUpdate()->first();
+            if (!$listing || (isset($data['machine']) && $listing->machine !== $data['machine'])) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['listing_id' => 'Choose a machine matching the equipment type.']);
             }
+            $data['machine'] = $listing->machine;
             $data['unit_price'] = $data['duration_unit'] === 'hours' ? $listing->hourly_rate : $listing->daily_rate;
             $data['booking_total'] = $data['unit_price'] * $data['duration'];
         }
         DB::table('equipment_bookings')->insert($data + [
             'user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
+        });
 
         return redirect()->route('equipment.index')->with('success', 'Your equipment request was received. Check its status below.');
     }
@@ -59,28 +62,13 @@ class EquipmentBookingController extends Controller
             ->select('bookings.*', 'users.name', 'users.email', 'models.name as machine_name')
             ->latest('bookings.id')->paginate(20);
 
-        $listings = DB::table('machine_listings')->latest('id')->get();
+        $listings = DB::table('machine_listings')->whereNull('deleted_at')->latest('id')->get();
         return view('admin.equipment', compact('bookings', 'listings'));
     }
 
     public function publish(Request $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'machine' => ['required', Rule::in(array_keys(config('equipment')))],
-            'hourly_rate' => 'required|integer|min:1|max:100000000',
-            'daily_rate' => 'required|integer|min:1|max:100000000',
-            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
-        ]);
-        $data['image'] = $request->file('image')->store('machines', 'public');
-        abort_unless($data['image'], 503, 'The machine photo could not be stored.');
-        try {
-            DB::table('machine_listings')->insert($data + ['created_at' => now(), 'updated_at' => now()]);
-        } catch (\Throwable $error) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($data['image']);
-            throw $error;
-        }
-        return redirect()->route('admin.equipment.index')->with('success', 'Machine published for booking.');
+        return app(\App\Http\Controllers\Admin\MachineController::class)->store($request);
     }
 
     public function decide(Request $request, int $id)

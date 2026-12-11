@@ -19,12 +19,12 @@ class Momo
     {
         $response = Http::timeout(20)->connectTimeout(10)
             ->withBasicAuth(config('momo.api_user'), config('momo.api_key'))
-            ->withHeaders(['Ocp-Apim-Subscription-Key' => config('momo.subscription_key')])
+            ->withHeaders(['Ocp-Apim-Subscription-Key' => config('momo.subscription_key'), 'X-Target-Environment' => config('momo.environment')])->withoutRedirecting()
             ->post(rtrim(config('momo.base_url'), '/').'/collection/token/');
         $response->throw();
         $token = $response->json('access_token');
         if (!$token) { throw new \RuntimeException('Payment authentication unavailable.'); }
-        return Http::timeout(20)->connectTimeout(10)->acceptJson()->withToken($token)->withHeaders([
+        return Http::timeout(20)->connectTimeout(10)->acceptJson()->withoutRedirecting()->withToken($token)->withHeaders([
             'Ocp-Apim-Subscription-Key' => config('momo.subscription_key'),
             'X-Target-Environment' => config('momo.environment'),
         ]);

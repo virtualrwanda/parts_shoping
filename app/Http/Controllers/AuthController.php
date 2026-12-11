@@ -28,18 +28,36 @@ class AuthController extends Controller
         }
         RateLimiter::clear($key);
         $request->session()->regenerate();
-        if ($user->role === 'admin') {
+        if ($user->isAdmin()) {
             $mailer = config('mail.default');
-            abort_unless(in_array(config("mail.mailers.$mailer.transport"), ['smtp', 'ses', 'ses-v2', 'postmark', 'resend', 'sendmail'], true), 503, 'Configure email delivery for administrator sign-in.');
+            $localCode = app()->environment('local') && config("mail.mailers.$mailer.transport") === 'log';
+            if (!$localCode && !in_array(config("mail.mailers.$mailer.transport"), ['smtp', 'ses', 'ses-v2', 'postmark', 'resend', 'sendmail'], true)) {
+                throw ValidationException::withMessages(['email' => 'Administrator sign-in requires email delivery. Please contact the site administrator.']);
+            }
             $code = (string) random_int(100000, 999999);
             $key = 'admin-otp:'.Str::uuid();
-            \Illuminate\Support\Facades\Mail::raw("Your PSS AUTO AND CONSTRUCTION GROUP LTD sign-in code is $code. It expires in five minutes.", fn ($message) => $message->to($user->email)->subject('PSS AUTO AND CONSTRUCTION GROUP LTD admin sign-in'));
+            if (!$localCode) {
+                try {
+                    \Illuminate\Support\Facades\Mail::raw("Your PSS AUTO AND CONSTRUCTION GROUP LTD sign-in code is $code. It expires in five minutes.", fn ($message) => $message->to($user->email)->subject('PSS AUTO AND CONSTRUCTION GROUP LTD admin sign-in'));
+                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                    report($exception);
+                    throw ValidationException::withMessages(['email' => 'We could not deliver your sign-in code. Please try again later.']);
+                }
+            }
+            if ($oldKey = $request->session()->pull('otp_key')) {
+                \Illuminate\Support\Facades\Cache::forget($oldKey);
+            }
+            $request->session()->forget('local_admin_code');
             \Illuminate\Support\Facades\Cache::put($key, [password_hash($code, PASSWORD_DEFAULT), $user->id, $user->getAuthPassword()], 300);
             $request->session()->put('otp_key', $key);
+            $request->session()->put('otp_remember', $request->boolean('remember'));
+            if ($localCode) {
+                $request->session()->put('local_admin_code', $code);
+            }
             return redirect()->route('admin-code');
         }
         Auth::login($user, $request->boolean('remember'));
-        return redirect()->intended($request->user()->role === 'admin' ? route('admin.dashboard') : route('shop.home'));
+        return redirect()->intended(route('shop.home'));
     }
 
     public function verifyCode(Request $request)
@@ -56,11 +74,11 @@ class AuthController extends Controller
             }
             $cache->forget($key);
             $user = User::find($challenge[1]);
-            abort_unless($user && $user->role === 'admin' && hash_equals($challenge[2], $user->getAuthPassword()), 403);
+            abort_unless($user && $user->isAdmin() && hash_equals($challenge[2], $user->getAuthPassword()), 403);
             return $user;
         });
-        $request->session()->forget('otp_key');
-        Auth::login($user);
+        $request->session()->forget(['otp_key', 'local_admin_code']);
+        Auth::login($user, $request->session()->pull('otp_remember', false));
         $request->session()->regenerate();
         $request->session()->put('admin_verified_id', $user->id);
         return redirect()->intended(route('admin.dashboard'));
@@ -81,6 +99,9 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        if ($key = $request->session()->get('otp_key')) {
+            \Illuminate\Support\Facades\Cache::forget($key);
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

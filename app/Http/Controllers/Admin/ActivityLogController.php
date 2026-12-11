@@ -11,13 +11,16 @@ use Illuminate\Http\Request;
 
 class ActivityLogController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $logs = ActivityLog::with('user')
-            ->latest()
-            ->paginate(50);
-
-        return view('admin.activity.index', compact('logs'));
+        return \App\Support\AdminListing::render($request, ActivityLog::with('user'), 'admin.activity.index', 'logs',
+            ['description', 'model_type', 'user.name'],
+            ['created_at' => 'Event date', 'action' => 'Action', 'model_type' => 'Record type'],
+            ['ID' => fn ($l) => $l->id, 'User' => fn ($l) => $l->user?->name ?? 'System',
+             'Action' => fn ($l) => $l->action, 'Model' => fn ($l) => $l->model_type,
+             'Record ID' => fn ($l) => $l->model_id, 'Description' => fn ($l) => $l->description,
+             'Date' => fn ($l) => $l->created_at->toDateTimeString()],
+            ['field' => 'action', 'label' => 'Action', 'options' => ['created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted']]);
     }
 
     public function productLogs($productId)

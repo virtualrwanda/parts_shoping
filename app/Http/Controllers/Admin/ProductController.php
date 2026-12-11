@@ -13,10 +13,16 @@ class ProductController extends Controller
 {
     use ImageUploadTrait;
 
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::with('category')->latest()->paginate(10);
-        return view('admin.products.index', compact('products'));
+        return \App\Support\AdminListing::render($request, Product::with('category'), 'admin.products.index', 'products',
+            ['name', 'sku', 'category.name'],
+            ['created_at' => 'Newest', 'name' => 'Product name', 'price' => 'Price', 'stock' => 'Stock'],
+            ['ID' => fn ($p) => $p->id, 'Product' => fn ($p) => $p->name, 'SKU' => fn ($p) => $p->sku,
+             'Category' => fn ($p) => $p->category?->name, 'Price (RWF)' => fn ($p) => $p->sale_price ?? $p->price,
+             'Stock' => fn ($p) => $p->stock, 'Status' => fn ($p) => $p->is_active ? 'Active' : 'Inactive'],
+            ['field' => 'is_active', 'label' => 'Visibility', 'options' => ['1' => 'Active', '0' => 'Inactive']],
+            ['Stock units' => 'stock']);
     }
 
     public function create()

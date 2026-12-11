@@ -1,0 +1,4 @@
+@php($newsletterSettings = \App\Services\ConfiguredEmail::settings())
+@if(($newsletterSettings['enabled'] ?? false) && ($newsletterSettings['newsletter_enabled'] ?? false))
+<section class="newsletter-signup" aria-labelledby="newsletter-heading"><div><span class="eyebrow">NEW AT PSS</span><h2 id="newsletter-heading">New products. Straight to your inbox.</h2><p>Sign up for product announcements. Confirm by email and unsubscribe anytime.</p></div><form method="post" action="{{ route('newsletter.subscribe') }}">@csrf<label for="newsletter-email">Email address</label><input id="newsletter-email" name="newsletter_email" type="email" autocomplete="email" maxlength="255" required placeholder="you@example.com"><label class="newsletter-consent"><input type="checkbox" name="newsletter_consent" value="1" required> I want to receive PSS new-product emails.</label><button type="submit">Subscribe</button></form></section>
+@endif

@@ -11,8 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->web(append: [\App\Http\Middleware\ApplyEmailSettings::class, \App\Http\Middleware\ApplyPaymentSettings::class, \App\Http\Middleware\PreventPrivateCaching::class, \App\Http\Middleware\RecordVisitor::class, \App\Http\Middleware\SearchIndexing::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['pawapay_token', 'momo_user', 'momo_key', 'momo_subscription', 'smtp_password']);
     })->create();

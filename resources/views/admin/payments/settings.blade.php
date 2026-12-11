@@ -1,0 +1,25 @@
+@extends('admin.layouts.app')
+@section('title', 'Payment settings')
+@section('content')
+<div><h1>Payment settings</h1><p class="mt-2 text-slate-600">Manage checkout payment options and merchant credentials. All amounts at checkout are in RWF.</p></div>
+<form method="post" action="{{ route('admin.payments.update') }}" class="space-y-6">@csrf @method('PUT')
+<details class="ui-panel settings-panel" @if($errors->any()) open @endif><summary class="ui-panel-header"><h2 class="!mb-1">Cash on delivery</h2><p class="!mb-0 text-sm text-slate-600">Accept payment when an order is delivered.</p></summary><div class="ui-panel-body">
+<input type="hidden" name="cash_enabled" value="0"><label class="flex items-center gap-2"><input type="checkbox" name="cash_enabled" value="1" @checked(old('cash_enabled', $cashEnabled))> Offer cash on delivery at checkout</label>
+</div></details>
+<details class="ui-panel settings-panel" @if($errors->any()) open @endif><summary class="ui-panel-header flex flex-wrap items-center justify-between gap-3"><div><h2 class="!mb-1">pawaPay</h2><p class="!mb-0 text-sm text-slate-600">MTN Mobile Money in Rwanda through pawaPay.</p></div><span class="ui-badge {{ $pawapayReady ? 'bg-success' : 'bg-warning' }}">{{ $pawapayReady ? 'Available at checkout' : 'Not available at checkout' }}</span></summary><div class="ui-panel-body">
+<input type="hidden" name="pawapay_enabled" value="0"><label class="mb-4 flex items-center gap-2"><input type="checkbox" name="pawapay_enabled" value="1" @checked(old('pawapay_enabled', $pawapayEnabled))> Enable pawaPay</label>
+<div class="ui-grid"><div class="md:col-span-6"><label for="pawapay_mode">Environment</label><select class="ui-input" name="pawapay_mode" id="pawapay_mode">@foreach(['sandbox' => 'Sandbox — testing only', 'live' => 'Live — real payments'] as $key => $label)<option value="{{ $key }}" @selected(old('pawapay_mode', $pawapayMode) === $key)>{{ $label }}</option>@endforeach</select></div>
+<div class="md:col-span-6"><label for="pawapay_token">API token · {{ $credentials['pawapay_token'] ? 'Credential saved' : 'Not configured' }}</label><input class="ui-input" id="pawapay_token" name="pawapay_token" type="password" maxlength="4096" autocomplete="new-password" placeholder="Enter a token to replace the saved credential"></div></div>
+<p class="mt-3 text-sm text-slate-600">Use the token for the selected environment. Keep the field blank to preserve the saved token.</p>
+</div></details>
+<details class="ui-panel settings-panel" @if($errors->any()) open @endif><summary class="ui-panel-header flex flex-wrap items-center justify-between gap-3"><div><h2 class="!mb-1">MTN MoMo · direct integration</h2><p class="!mb-0 text-sm text-slate-600">Configure your MTN Rwanda Collections merchant account.</p></div><span class="ui-badge {{ $momoReady ? 'bg-success' : 'bg-warning' }}">{{ $momoReady ? 'Available at checkout' : 'Not available at checkout' }}</span></summary><div class="ui-panel-body">
+<input type="hidden" name="momo_enabled" value="0"><label class="mb-4 flex items-center gap-2"><input type="checkbox" name="momo_enabled" value="1" @checked(old('momo_enabled', $momoEnabled))> Enable direct MTN MoMo</label>
+<div class="ui-grid"><div class="md:col-span-6"><label for="momo_mode">Environment</label><select class="ui-input" name="momo_mode" id="momo_mode">@foreach(['sandbox' => 'Sandbox — configuration only', 'live' => 'Live — Rwanda / RWF'] as $key => $label)<option value="{{ $key }}" @selected(old('momo_mode', $momoMode) === $key)>{{ $label }}</option>@endforeach</select></div>
+<div class="md:col-span-6"><label for="momo_host">Live API platform</label><select class="ui-input" name="momo_host" id="momo_host">@foreach(\App\Http\Controllers\Admin\PaymentSettingsController::MOMO_HOSTS as $host)<option value="{{ $host }}" @selected(old('momo_host', $momoHost) === $host)>{{ $host }}</option>@endforeach</select></div>
+@foreach(['momo_user' => 'API user / User ID', 'momo_key' => 'API key / Credential token', 'momo_subscription' => 'Collections subscription key'] as $field => $label)<div class="md:col-span-6"><label for="{{ $field }}">{{ $label }} · {{ $credentials[$field] ? 'Credential saved' : 'Not configured' }}</label><input class="ui-input" id="{{ $field }}" name="{{ $field }}" type="password" maxlength="{{ $field === 'momo_user' ? 255 : 4096 }}" autocomplete="new-password" placeholder="Leave blank to preserve saved credential"></div>@endforeach
+</div><p class="mt-3 text-sm text-slate-600">Select the live platform assigned by MTN. Sandbox uses EUR and is excluded from this RWF checkout. Live mode uses MTN Rwanda and RWF.</p>
+</div></details>
+<section class="rounded-xl border border-cyan-300 bg-cyan-50 p-4 text-sm text-cyan-900"><p class="!mb-0">Saved credentials are encrypted and never displayed. Blank credential fields preserve existing values. Availability indicates configuration only; it does not verify credentials with the provider. At least one checkout payment method must remain available.</p></section>
+<button class="ui-button ui-primary" type="submit">Save payment settings</button>
+</form>
+@endsection

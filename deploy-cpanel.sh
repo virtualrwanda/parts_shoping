@@ -1,49 +1,71 @@
 #!/usr/bin/env bash
-# cPanel in-place Laravel deployment for pssauto.rw.
+# Run once per release through cPanel Git Version Control (Deploy HEAD Commit).
 set -euo pipefail
-cd /home/pssautor/public_html
-
-# Use cPanel PHP 8.4 and Node 22 where available.
-export PATH="/opt/cpanel/ea-php84/root/usr/bin:/opt/cpanel/ea-nodejs22/bin:/opt/cpanel/composer/bin:$PATH"
-
-if [ ! -f .env ]; then
-    echo "Create .env from .env.example and configure production database credentials first." >&2
-    exit 1
+umask 027
+REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+BASE=/home/pssautor/pssauto
+WEB=/home/pssautor/public_html
+export PATH="/opt/cpanel/ea-php85/root/usr/bin:/opt/cpanel/composer/bin:$PATH"
+PHP=/opt/cpanel/ea-php85/root/usr/bin/php
+test "$REPO" = /home/pssautor/repositories/pssauto
+test -x "$PHP"
+for tool in git tar rsync composer flock; do command -v "$tool" >/dev/null; done
+mkdir -p "$BASE/releases" "$BASE/shared/storage" "$BASE/backups"
+exec 9>"$BASE/deploy.lock"
+flock -n 9 || { echo 'Another deployment is running.' >&2; exit 1; }
+if [ ! -f "$BASE/shared/.env" ] && [ -f /home/pssautor/aima-production.env ]; then
+  install -m 600 /home/pssautor/aima-production.env "$BASE/shared/.env"
 fi
-if ! grep -Eq '^APP_ENV=production[[:space:]]*$' .env || ! grep -Eq '^APP_DEBUG=false[[:space:]]*$' .env; then
-    echo "Set APP_ENV=production and APP_DEBUG=false in .env before deployment." >&2
-    exit 1
+test -f "$BASE/shared/.env" || { echo 'Private production environment is missing.' >&2; exit 1; }
+grep -Eq '^APP_ENV=production$' "$BASE/shared/.env"
+grep -Eq '^APP_DEBUG=false$' "$BASE/shared/.env"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+SHA="$(git -C "$REPO" rev-parse --short=12 HEAD)"
+RELEASE="$BASE/releases/$STAMP-$SHA"
+BACKUP="$BASE/backups/$STAMP-$SHA"
+mkdir -p "$RELEASE" "$BACKUP"
+# Preserve the main site without touching the subdomain.
+tar -czf "$BACKUP/previous-webroot.tar.gz" -C "$WEB" --exclude=./mys.pssauto.rw .
+if [ -L "$BASE/current" ]; then readlink "$BASE/current" > "$BACKUP/previous-release"; fi
+git -C "$REPO" archive HEAD | tar -x -C "$RELEASE"
+ln -s "$BASE/shared/.env" "$RELEASE/.env"
+# git archive creates only this new release; storage becomes a shared persistent directory.
+test "$RELEASE" = "$BASE/releases/$STAMP-$SHA"
+rm -rf -- "$RELEASE/storage"
+ln -s "$BASE/shared/storage" "$RELEASE/storage"
+mkdir -p "$RELEASE/bootstrap/cache" "$BASE/shared/storage/app/public" \
+  "$BASE/shared/storage/framework/cache/data" "$BASE/shared/storage/framework/sessions" \
+  "$BASE/shared/storage/framework/views" "$BASE/shared/storage/logs"
+chmod -R u+rwX,go+rX "$BASE/shared/storage" "$RELEASE/bootstrap/cache"
+chmod 600 "$BASE/shared/.env"
+if [ -f /home/pssautor/aima-initial-uploads.zip ]; then
+  unzip -n -q /home/pssautor/aima-initial-uploads.zip -d "$BASE/shared/storage/app/public"
+  mv /home/pssautor/aima-initial-uploads.zip "$BACKUP/initial-uploads.zip"
 fi
-command -v php
-command -v composer
-command -v node
-command -v npm
-php -v
-node -v
-node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (!((major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major >= 23)) { console.error("Vite 7 requires a compatible Node.js version (prefer Node 22.12+)"); process.exit(1); }'
-
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
-chmod -R u+rwX storage bootstrap/cache
-php artisan config:clear
-# Generate a key only if the .env file explicitly contains an empty key.
-if grep -Eq '^APP_KEY=[[:space:]]*$' .env; then
-    php artisan key:generate --force --no-interaction
-elif ! grep -Eq '^APP_KEY=.+$' .env; then
-    echo "APP_KEY is missing. Configure the application key before deploying." >&2
-    exit 1
+cd "$RELEASE"
+composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+test -f public/build/manifest.json
+"$PHP" deployment/prepare.php "$BACKUP"
+"$PHP" artisan migrate --force --no-interaction
+"$PHP" artisan config:cache
+"$PHP" artisan view:cache
+"$PHP" artisan route:list --except-vendor > "$BACKUP/routes.txt"
+if [ -d "$WEB/storage/app/public" ] && [ ! -L "$WEB/storage" ]; then
+  rsync -a --ignore-existing "$WEB/storage/app/public/" "$BASE/shared/storage/app/public/"
 fi
-
-if [ -f package-lock.json ]; then
-    npm ci --include=dev
-else
-    npm install --include=dev --no-package-lock
+rsync -a public/ "$WEB/" --exclude=index.php --exclude=.htaccess --exclude=storage
+if [ -d "$WEB/storage" ] && [ ! -L "$WEB/storage" ]; then
+  mv -- "$WEB/storage" "$BACKUP/legacy-storage"
 fi
-npm run build
-# Database migrations are intentionally manual: back up data before applying them.
-if [ ! -e public/storage ] && [ ! -L public/storage ]; then
-    php artisan storage:link
+if [ ! -e "$WEB/storage" ] && [ ! -L "$WEB/storage" ]; then
+  ln -s "$BASE/shared/storage/app/public" "$WEB/storage"
 fi
-php artisan config:cache
-php artisan view:cache
-echo "Build completed. Run php artisan migrate --force after backing up the database, then verify the website."
+ln -s "$RELEASE" "$BASE/current.next"
+mv -Tf -- "$BASE/current.next" "$BASE/current"
+cp deployment/webroot.htaccess "$WEB/.htaccess.new"
+mv -f -- "$WEB/.htaccess.new" "$WEB/.htaccess"
+cp deployment/webroot.php "$WEB/index.php.new"
+mv -f -- "$WEB/index.php.new" "$WEB/index.php"
+"$PHP" artisan queue:restart
+printf '%s\n' "$SHA" > "$BASE/deployed-commit"
+echo "Deployment complete: $SHA. Backup: $BACKUP"

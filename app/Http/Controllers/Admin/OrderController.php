@@ -15,13 +15,19 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $orders = Order::with('user')
-            ->latest()
-            ->paginate(15);
-
-        return view('admin.orders.index', compact('orders'));
+        return \App\Support\AdminListing::render($request, Order::with('user'), 'admin.orders.index', 'orders',
+            ['order_number', 'user.name', 'user.email'],
+            ['created_at' => 'Order date', 'total' => 'Total amount', 'status' => 'Order status'],
+            ['Order' => fn ($o) => $o->order_number, 'Customer' => fn ($o) => $o->user?->name ?? 'Guest',
+             'Email' => fn ($o) => $o->user?->email, 'Total (RWF)' => fn ($o) => $o->total,
+             'Status' => fn ($o) => $o->status, 'Payment' => fn ($o) => $o->payment_status,
+             'Created' => fn ($o) => $o->created_at->toDateTimeString()],
+            ['field' => 'status', 'label' => 'Order status', 'options' => array_combine(
+                ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
+                ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'])],
+            ['Order value (RWF)' => 'total']);
     }
 
     /**

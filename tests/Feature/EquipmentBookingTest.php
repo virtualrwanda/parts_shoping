@@ -10,6 +10,40 @@ class EquipmentBookingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_booking_summary_renders_estimate_and_signin_preserves_selected_machine(): void
+    {
+        $id = \Illuminate\Support\Facades\DB::table('machine_listings')->insertGetId([
+            'name' => 'Booking preview loader', 'machine' => 'wheel-loader', 'hourly_rate' => 10000,
+            'daily_rate' => 70000, 'image' => 'machines/loader.jpg', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->withSession(['_old_input' => ['duration' => 3, 'duration_unit' => 'hours']])
+            ->get('/equipment?listing='.$id)->assertOk()->assertSee('30,000')
+            ->assertSee('Estimated rental total')->assertSee('Booking preview loader');
+        $this->actingAs(User::factory()->create())
+            ->get('/equipment/sign-in?listing='.$id)->assertRedirect(route('equipment.index', ['listing' => $id]));
+    }
+
+    public function test_landing_page_lists_all_published_machines_with_booking_links_and_rates(): void
+    {
+        for ($index = 1; $index <= 15; $index++) {
+            \Illuminate\Support\Facades\DB::table('machine_listings')->insert([
+                'name' => 'Rental loader '.$index, 'machine' => 'wheel-loader', 'hourly_rate' => 10000,
+                'daily_rate' => 70000, 'image' => 'machines/loader-'.$index.'.jpg', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $this->get('/')->assertOk()->assertViewHas('equipmentListings', fn ($listings) => $listings->count() === 15)
+            ->assertSee('Rental loader 1')->assertSee('Rental loader 15')->assertSee('10,000')->assertSee('70,000')
+            ->assertSee(route('equipment.index', ['listing' => 15]).'#booking-form', false);
+        $this->get('/?q=not-a-product')->assertOk()->assertSee('Rental loader 15');
+    }
+
+    public function test_unlisted_equipment_types_are_not_advertised_or_bookable(): void
+    {
+        $this->get('/')->assertOk()->assertSee('No rental machines are currently listed')->assertDontSee('Request this equipment');
+        $this->get('/equipment')->assertOk()->assertSee('No rental machines are currently listed')->assertDontSee('id="booking-form"', false);
+        $this->actingAs(User::factory()->create())->post('/equipment', ['machine' => 'excavator'])->assertSessionHasErrors('listing_id');
+    }
+
     public function test_posted_machine_uses_the_admin_rate_for_bookings(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');
@@ -30,12 +64,13 @@ class EquipmentBookingTest extends TestCase
 
     public function test_customer_request_and_staff_confirmation(): void
     {
-        $this->get('/equipment')->assertOk()->assertSee('Excavators');
-        foreach (array_keys(config('equipment')) as $machine) {
-            $this->assertFileExists(public_path("images/equipment/$machine.svg"));
-        }
+        $listing = \Illuminate\Support\Facades\DB::table('machine_listings')->insertGetId([
+            'name' => 'Real excavator', 'machine' => 'excavator', 'hourly_rate' => 10000,
+            'daily_rate' => 70000, 'image' => 'machines/excavator.jpg', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->get('/equipment')->assertOk()->assertSee('Real excavator')->assertDontSee('Request by type');
         $customer = User::factory()->create();
-        $data = ['machine' => 'excavator', 'activity' => 'Foundation excavation', 'location' => 'Gasabo, site gate',
+        $data = ['listing_id' => $listing, 'machine' => 'excavator', 'activity' => 'Foundation excavation', 'location' => 'Gasabo, site gate',
             'start_date' => now('Africa/Kigali')->addDay()->toDateString(), 'duration' => 2, 'duration_unit' => 'days',
             'land_size' => '0.75', 'land_unit' => 'ha'];
         $this->post('/equipment', $data)->assertRedirect(route('login'));

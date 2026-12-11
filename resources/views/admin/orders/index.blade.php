@@ -3,25 +3,26 @@
 @section('title', 'Orders')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="flex flex-wrap gap-3 justify-between items-center mb-4">
     <h1>Orders</h1>
-    <a href="{{ route('admin.orders.create') }}" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Create Manual Order
+    <a href="{{ route('admin.orders.create') }}" class="ui-button ui-primary">
+        <span aria-hidden="true">+</span> Create Manual Order
     </a>
 </div>
 
 @if(session('success'))
-<div class="alert alert-success">{{ session('success') }}</div>
+<div class="ui-alert ui-alert-success">{{ session('success') }}</div>
 @endif
 
 @if(session('error'))
-<div class="alert alert-danger">{{ session('error') }}</div>
+<div class="ui-alert ui-alert-danger">{{ session('error') }}</div>
 @endif
 
-<div class="card">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-striped">
+@include('admin.layouts.report')
+<div class="ui-panel">
+    <div class="ui-panel-body">
+        <div class="ui-table-scroll">
+            <div class="ui-table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table class="ui-table ui-striped">
                 <thead>
                     <tr>
                         <th>Order Number</th>
@@ -42,31 +43,31 @@
                         <td><strong>#{{ $order->order_number }}</strong></td>
                         <td>
                             <div>{{ $order->user->name ?? 'Guest' }}</div>
-                            <small class="text-muted">{{ $order->user->email ?? '' }}</small>
+                            <small class="text-slate-600">{{ $order->user->email ?? '' }}</small>
                         </td>
                         <td>{{ \App\Support\Money::format($order->subtotal) }}</td>
                         <td>{{ \App\Support\Money::format($order->tax) }}</td>
                         <td>{{ \App\Support\Money::format($order->shipping) }}</td>
                         <td><strong>{{ \App\Support\Money::format($order->total) }}</strong></td>
                         <td>
-                            <span class="badge bg-{{ $order->status == 'delivered' ? 'success' : ($order->status == 'processing' ? 'warning text-dark' : ($order->status == 'shipped' ? 'info text-dark' : ($order->status == 'cancelled' ? 'danger' : 'secondary'))) }}">
+                            <span class="ui-badge bg-{{ $order->status == 'delivered' ? 'success' : ($order->status == 'processing' ? 'warning text-slate-700' : ($order->status == 'shipped' ? 'info text-slate-700' : ($order->status == 'cancelled' ? 'danger' : 'secondary'))) }}">
                                 {{ ucfirst($order->status) }}
                             </span>
                         </td>
                         <td>
-                            <span class="badge bg-{{ $order->payment_status == 'paid' ? 'success' : ($order->payment_status == 'refunded' ? 'warning text-dark' : 'danger') }}">
+                            <span class="ui-badge bg-{{ $order->payment_status == 'paid' ? 'success' : ($order->payment_status == 'refunded' ? 'warning text-slate-700' : 'danger') }}">
                                 {{ ucfirst($order->payment_status) }}
                             </span>
                         </td>
                         <td>{{ $order->created_at->format('M d, Y H:i') }}</td>
                         <td>
-                            <a href="{{ route('admin.orders.show', $order) }}" class="btn btn-sm btn-info text-white">
-                                <i class="fas fa-eye"></i> Details
+                            <a href="{{ route('admin.orders.show', $order) }}" class="ui-button ui-small ui-info text-slate-900">
+                                <span aria-hidden="true">↗</span> Details
                             </a>
-                            <form action="{{ route('admin.orders.destroy', $order) }}" method="POST" class="d-inline">
+                            <form action="{{ route('admin.orders.destroy', $order) }}" method="POST" class="inline-block">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this order? This will restore product stock.')">
-                                    <i class="fas fa-trash"></i>
+                                <button type="submit" aria-label="Delete" class="ui-button ui-small ui-danger" onclick="return confirm('Delete this order? This will restore product stock.')">
+                                    <span aria-hidden="true">×</span>
                                 </button>
                             </form>
                         </td>
@@ -77,7 +78,7 @@
                     </tr>
                     @endforelse
                 </tbody>
-            </table>
+            </table></div>
         </div>
         {{ $orders->links() }}
     </div>

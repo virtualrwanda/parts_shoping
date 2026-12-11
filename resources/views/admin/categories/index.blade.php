@@ -3,21 +3,22 @@
 @section('title', 'Categories')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="flex flex-wrap gap-3 justify-between items-center mb-4">
     <h1>Categories</h1>
-    <a href="{{ route('admin.categories.create') }}" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Add Category
+    <a href="{{ route('admin.categories.create') }}" class="ui-button ui-primary">
+        <span aria-hidden="true">+</span> Add Category
     </a>
 </div>
 
 @if(session('success'))
-<div class="alert alert-success">{{ session('success') }}</div>
+<div class="ui-alert ui-alert-success">{{ session('success') }}</div>
 @endif
 
-<div class="card">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-striped">
+@include('admin.layouts.report')
+<div class="ui-panel">
+    <div class="ui-panel-body">
+        <div class="ui-table-scroll">
+            <div class="ui-table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table class="ui-table ui-striped">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -37,36 +38,36 @@
                         <td>{{ $category->id }}</td>
                         <td>
                             @if($category->icon)
-                                <i class="fas {{ $category->icon }} me-2 text-secondary"></i>
+                                <span aria-hidden="true">◇</span>
                             @endif
                             <strong>{{ $category->name }}</strong>
                         </td>
                         <td><code>{{ $category->slug }}</code></td>
                         <td>
-                            <span class="badge bg-{{ $category->type == 'product' ? 'primary' : 'info' }}">
+                            <span class="ui-badge bg-{{ $category->type == 'product' ? 'primary' : 'info' }}">
                                 {{ ucfirst($category->type) }}
                             </span>
                         </td>
                         <td>{{ $category->parent->name ?? 'None' }}</td>
                         <td>{{ $category->order }}</td>
                         <td>
-                            <span class="badge bg-secondary">
+                            <span class="ui-badge bg-secondary">
                                 {{ $category->products_count }} products
                             </span>
                         </td>
                         <td>
-                            <span class="badge bg-{{ $category->is_active ? 'success' : 'danger' }}">
+                            <span class="ui-badge bg-{{ $category->is_active ? 'success' : 'danger' }}">
                                 {{ $category->is_active ? 'Active' : 'Inactive' }}
                             </span>
                         </td>
                         <td>
-                            <a href="{{ route('admin.categories.edit', $category) }}" class="btn btn-sm btn-warning">
-                                <i class="fas fa-edit"></i>
+                            <a href="{{ route('admin.categories.edit', $category) }}" aria-label="Edit" class="ui-button ui-small ui-warning">
+                                <span aria-hidden="true">✎</span>
                             </a>
-                            <form action="{{ route('admin.categories.destroy', $category) }}" method="POST" class="d-inline">
+                            <form action="{{ route('admin.categories.destroy', $category) }}" method="POST" class="inline-block">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this category? All subcategories/products might be affected.')">
-                                    <i class="fas fa-trash"></i>
+                                <button type="submit" aria-label="Delete" class="ui-button ui-small ui-danger" onclick="return confirm('Delete this category? All subcategories/products might be affected.')">
+                                    <span aria-hidden="true">×</span>
                                 </button>
                             </form>
                         </td>
@@ -77,7 +78,7 @@
                     </tr>
                     @endforelse
                 </tbody>
-            </table>
+            </table></div>
         </div>
         {{ $categories->links() }}
     </div>

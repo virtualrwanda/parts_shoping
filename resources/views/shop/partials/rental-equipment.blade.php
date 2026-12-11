@@ -1,0 +1,8 @@
+<section class="rental-section" id="rental-equipment" aria-labelledby="rental-heading">
+<div class="rental-section-heading"><div><span class="eyebrow">MACHINES FOR YOUR NEXT PROJECT</span><h2 id="rental-heading">Equipment for rent &amp; booking</h2><p>Choose your machine, view its rates, and request a booking. Dates are confirmed by our team.</p></div><a class="rental-directory" href="{{ route('equipment.index') }}">Equipment &amp; bookings ↗</a></div>
+<div class="rental-grid">
+@foreach($equipmentListings as $listing)
+<article class="rental-card"><a class="rental-image" href="{{ route('equipment.index', ['listing' => $listing->id]) }}#booking-form"><img src="{{ asset('storage/'.$listing->image) }}" alt="{{ $listing->name }}" loading="lazy" decoding="async" width="480" height="300"></a><div class="rental-card-body"><span class="eyebrow">{{ config('equipment.'.$listing->machine, 'Construction equipment') }}</span><h3>{{ $listing->name }}</h3><dl class="rental-rates"><div><dt>Hourly rate</dt><dd>{{ number_format($listing->hourly_rate) }} <small>RWF/hour</small></dd></div><div><dt>Daily rate</dt><dd>{{ number_format($listing->daily_rate) }} <small>RWF/day</small></dd></div></dl><a class="button" href="{{ route('equipment.index', ['listing' => $listing->id]) }}#booking-form">Book this machine <span aria-hidden="true">↗</span></a></div></article>
+@endforeach
+@if($equipmentListings->isEmpty())<p class="muted">No rental machines are currently listed. Please check back after machines are published.</p>@endif
+</div></section>

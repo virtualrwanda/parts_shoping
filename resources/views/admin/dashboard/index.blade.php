@@ -1,140 +1,39 @@
 @extends('admin.layouts.app')
-
-@section('title', 'Dashboard')
-
+@section('title', 'Overview')
 @section('content')
-<div class="row">
-    <div class="col-12">
-        <h1 class="mb-4">Dashboard</h1>
-    </div>
-    
-    <!-- Stats Cards -->
-    <div class="col-md-3 mb-4">
-        <div class="stat-card">
-            <h6 class="text-muted">Total Products</h6>
-            <h3>{{ $totalProducts ?? 0 }}</h3>
-            <small class="text-success"><i class="fas fa-arrow-up"></i> 12% increase</small>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-4">
-        <div class="stat-card">
-            <h6 class="text-muted">Total Orders</h6>
-            <h3>{{ $totalOrders ?? 0 }}</h3>
-            <small class="text-success"><i class="fas fa-arrow-up"></i> 8% increase</small>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-4">
-        <div class="stat-card">
-            <h6 class="text-muted">Revenue</h6>
-            <h3>{{ \App\Support\Money::format($totalRevenue ?? 0) }}</h3>
-            <small class="text-success"><i class="fas fa-arrow-up"></i> 15% increase</small>
-        </div>
-    </div>
-    
-    <div class="col-md-3 mb-4">
-        <div class="stat-card">
-            <h6 class="text-muted">Customers</h6>
-            <h3>{{ $totalCustomers ?? 0 }}</h3>
-            <small class="text-success"><i class="fas fa-arrow-up"></i> 5% increase</small>
-        </div>
-    </div>
+@php
+$periodRevenue = $monthlyRevenue->sum('total');
+$peak = max(1, $monthlyRevenue->max('total'));
+$points = $monthlyRevenue->values()->map(fn ($month, $i) => (40 + $i * 120).','.round(190 - ($month['total'] / $peak) * 145, 2))->implode(' ');
+$categoryTotal = max(1, $categories->sum('products_count'));
+@endphp
+<div class="mb-8 flex flex-wrap items-end justify-between gap-5"><div><p class="mb-2 text-xs font-semibold tracking-[.26em] text-cyan-700">BUSINESS INTELLIGENCE</p><h1 class="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Your operations. <span class="text-slate-600">In focus.</span></h1><p class="mt-3 text-sm text-slate-600">Welcome back, {{ auth()->user()->name }}. Here's your store at a glance.</p></div><a href="{{ route('admin.products.create') }}" class="inline-flex items-center gap-3 rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800"><span class="text-lg">＋</span> Add product</a></div>
+<a href="{{ route('admin.visitors.index') }}" class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-300 bg-white p-4 transition hover:border-cyan-700"><div><h2 class="text-sm font-semibold text-slate-900">Today’s visitors <strong class="ml-2 text-2xl text-cyan-800">{{ number_format($todayVisitors) }}</strong></h2><p class="mt-1 text-sm text-slate-600">{{ number_format($todayPageViews) }} public page views · {{ config('analytics.timezone') }}</p></div><span class="text-sm font-semibold text-cyan-800">Daily visitor report ↗</span></a>
+<div class="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+@foreach([
+ ['Revenue', \App\Support\Money::format($totalRevenue), 'Delivered orders · all time', '↗', 'text-cyan-700', 'bg-cyan-300/10'],
+ ['Total orders', number_format($totalOrders), $pendingOrders.' awaiting processing', '▤', 'text-violet-700', 'bg-violet-300/10'],
+ ['Products', number_format($totalProducts), $lowStock.' with 5 units or fewer', '◇', 'text-amber-700', 'bg-amber-300/10'],
+ ['Customers', number_format($totalCustomers), 'Registered customer accounts', '◎', 'text-emerald-700', 'bg-emerald-300/10'],
+] as [$label, $value, $detail, $icon, $color, $background])
+<div class="relative overflow-hidden rounded-2xl border border-slate-300 bg-white p-5 transition hover:border-cyan-200"><div class="flex items-center justify-between"><h2 class="text-sm font-medium text-slate-600">{{ $label }}</h2><span aria-hidden="true" class="grid h-9 w-9 place-items-center rounded-xl text-xl {{ $color }} {{ $background }}">{{ $icon }}</span></div><p class="mt-4 break-words text-2xl font-semibold tracking-tight text-slate-900">{{ $value }}</p><p class="mt-3 text-xs text-slate-600">{{ $detail }}</p><div class="absolute inset-x-5 bottom-0 h-px bg-gradient-to-r from-transparent via-slate-500/30 to-transparent"></div></div>
+@endforeach
 </div>
-
-<!-- Charts -->
-<div class="row mt-4">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header">
-                <h5>Monthly Revenue</h5>
-            </div>
-            <div class="card-body">
-                <canvas id="revenueChart"></canvas>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <h5>Category Distribution</h5>
-            </div>
-            <div class="card-body">
-                <canvas id="categoryChart"></canvas>
-            </div>
-        </div>
-    </div>
+<section class="mb-7 rounded-2xl border border-slate-300 bg-white p-5" aria-label="Fulfillment statistics">
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 class="text-sm font-semibold text-slate-900">Fulfillment snapshot</h2><span class="text-sm text-slate-600">All orders · all time</span></div>
+<div class="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-5">
+@foreach(['pending' => 'Pending', 'processing' => 'Processing', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'cancelled' => 'Cancelled'] as $status => $label)
+<a href="{{ route('admin.orders.index', ['filter' => $status]) }}" class="rounded-xl border border-slate-100 p-3 transition hover:border-cyan-200 hover:bg-cyan-50"><span class="block text-sm text-slate-600">{{ $label }}</span><strong class="my-2 block text-xl text-slate-900">{{ number_format($orderStatuses[$status] ?? 0) }}</strong><span class="block h-1.5 rounded-full bg-slate-100"><span class="block h-full rounded-full bg-cyan-700" style="width: {{ $totalOrders ? ($orderStatuses[$status] ?? 0) / $totalOrders * 100 : 0 }}%"></span></span><span class="mt-2 block text-xs text-slate-600">{{ $totalOrders ? round(($orderStatuses[$status] ?? 0) / $totalOrders * 100) : 0 }}% of orders</span></a>
+@endforeach
+</div></section>
+<div class="mb-7 grid gap-5 xl:grid-cols-[1.8fr_1fr]">
+<section class="overflow-hidden rounded-2xl border border-slate-300 bg-white p-5 sm:p-6"><div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-sm font-semibold text-slate-900">Revenue overview</h2><p class="mt-1 text-sm text-slate-600">Delivered orders over the last six months</p></div><span class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600">{{ $monthlyRevenue->first()['label'] }} — {{ $monthlyRevenue->last()['label'] }}</span></div><p class="mt-5 text-2xl font-semibold tracking-tight text-slate-900">{{ \App\Support\Money::format($periodRevenue) }} <span class="ml-1 text-xs font-normal text-slate-600">PERIOD TOTAL</span></p>
+<svg viewBox="0 0 680 225" role="img" aria-labelledby="revenue-title" class="mt-3 w-full"><title id="revenue-title">Monthly delivered revenue: @foreach($monthlyRevenue as $month){{ $month['label'] }} {{ \App\Support\Money::format($month['total']) }}; @endforeach</title><defs><linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0891b2" stop-opacity=".22"/><stop offset="100%" stop-color="#0891b2" stop-opacity="0"/></linearGradient></defs>@foreach([45, 93, 142, 190] as $y)<line x1="40" y1="{{ $y }}" x2="640" y2="{{ $y }}" stroke="#cbd5e1" stroke-opacity=".7" stroke-dasharray="4 5"/>@endforeach<polygon points="40,190 {{ $points }} 640,190" fill="url(#revenue-fill)"/><polyline points="{{ $points }}" fill="none" stroke="#0891b2" stroke-width="3" stroke-linejoin="round"/>@foreach($monthlyRevenue as $month)<circle cx="{{ 40 + $loop->index * 120 }}" cy="{{ 190 - ($month['total'] / $peak) * 145 }}" r="4" fill="#ffffff" stroke="#0891b2" stroke-width="2"><title>{{ $month['label'] }}: {{ \App\Support\Money::format($month['total']) }}</title></circle><text x="{{ 40 + $loop->index * 120 }}" y="220" text-anchor="middle" fill="#64748b" font-size="11">{{ $month['label'] }}</text>@endforeach</svg>
+<details class="mt-4 rounded-xl border border-slate-300 bg-slate-50 p-3"><summary class="min-h-11 cursor-pointer py-3 text-sm font-semibold text-cyan-800">View monthly revenue figures</summary><dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">@foreach($monthlyRevenue as $month)<div class="flex flex-wrap justify-between gap-2 rounded-lg border border-slate-300 bg-white p-3"><dt class="text-sm font-medium text-slate-700">{{ $month['label'] }}</dt><dd class="break-words text-sm font-semibold text-slate-900">{{ \App\Support\Money::format($month['total']) }}</dd></div>@endforeach</dl></details>
+@if($periodRevenue == 0)<p class="mt-2 text-sm text-slate-600">Revenue appears here when orders are marked delivered.</p>@endif
+</section>
+<section class="rounded-2xl border border-slate-300 bg-white p-5 sm:p-6"><div class="flex items-center justify-between"><h2 class="text-sm font-semibold text-slate-900">Inventory mix</h2><span class="text-xs text-slate-600">BY CATEGORY</span></div><p class="mb-7 mt-1 text-sm text-slate-600">Where your catalog is concentrated</p><div class="max-h-60 space-y-5 overflow-y-auto pr-2">@forelse($categories as $category)<div><div class="mb-2 flex justify-between gap-3 text-sm"><span class="break-words text-slate-700">{{ $category->name }}</span><span class="text-slate-600">{{ $category->products_count }} <span class="ml-2 text-cyan-700">{{ round($category->products_count / $categoryTotal * 100) }}%</span></span></div><div class="h-1.5 overflow-hidden rounded-full bg-slate-50"><div class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-cyan-500" style="width: {{ $category->products_count / $categoryTotal * 100 }}%"></div></div></div>@empty<p class="text-sm text-slate-600">No categories yet. Organize your catalog to see its distribution.</p>@endforelse</div><a href="{{ route('admin.categories.index') }}" class="mt-6 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-700">Manage categories ↗</a></section>
 </div>
-
-<!-- Recent Orders -->
-<div class="row mt-4">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5>Recent Orders</h5>
-                <a href="{{ route('admin.orders.index') }}" class="btn btn-sm btn-primary">View All</a>
-            </div>
-            <div class="card-body">
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Order #</th>
-                            <th>Customer</th>
-                            <th>Total</th>
-                            <th>Status</th>
-                            <th>Date</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($recentOrders ?? [] as $order)
-                        <tr>
-                            <td>#{{ $order->order_number }}</td>
-                            <td>{{ $order->user->name ?? 'Guest' }}</td>
-                            <td>{{ \App\Support\Money::format($order->total) }}</td>
-                            <td><span class="badge bg-{{ $order->status == 'delivered' ? 'success' : ($order->status == 'processing' ? 'warning' : 'info') }}">
-                                {{ ucfirst($order->status) }}
-                            </span></td>
-                            <td>{{ $order->created_at->format('M d, Y') }}</td>
-                        </tr>
-                        @empty
-                        <tr>
-                            <td colspan="5" class="text-center">No orders found</td>
-                        </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-// Revenue Chart
-const ctx1 = document.getElementById('revenueChart').getContext('2d');
-new Chart(ctx1, {
-    type: 'line',
-    data: {
-        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-        datasets: [{
-            label: 'Revenue',
-            data: [1200, 1900, 3000, 2500, 4200, 3800],
-            borderColor: '#3498db',
-            tension: 0.1
-        }]
-    }
-});
-
-// Category Chart
-const ctx2 = document.getElementById('categoryChart').getContext('2d');
-new Chart(ctx2, {
-    type: 'doughnut',
-    data: {
-        labels: ['Vehicle Parts', 'Construction'],
-        datasets: [{
-            data: [45, 35],
-            backgroundColor: ['#3498db', '#2ecc71', '#f39c12']
-        }]
-    }
-});
-</script>
+<section class="dashboard-orders overflow-hidden rounded-2xl border border-slate-300 bg-white"><div class="flex items-center justify-between gap-4 border-b border-slate-300 p-5 sm:px-6"><div><h2 class="text-sm font-semibold text-slate-900">Recent orders</h2><p class="mt-1 text-sm text-slate-600">The latest activity across your store</p></div><a href="{{ route('admin.orders.index') }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 transition hover:border-cyan-300/40 hover:text-cyan-700">View all orders ↗</a></div><div class="overflow-x-auto"><table class="w-full whitespace-nowrap text-left text-sm"><thead class="bg-slate-50 text-xs tracking-[.16em] text-slate-600"><tr>@foreach(['ORDER', 'CUSTOMER', 'AMOUNT', 'STATUS', 'PLACED'] as $heading)<th class="px-6 py-4 font-medium">{{ $heading }}</th>@endforeach</tr></thead><tbody class="divide-y divide-slate-100">@forelse($recentOrders as $order)<tr class="transition hover:bg-slate-50"><td class="px-6 py-5"><a href="{{ route('admin.orders.show', $order) }}" class="font-medium text-cyan-700 hover:underline">#{{ $order->order_number }}</a></td><td class="px-6 py-5 text-slate-700">{{ $order->user->name ?? 'Guest' }}</td><td class="px-6 py-5 font-medium text-slate-900">{{ \App\Support\Money::format($order->total) }}</td><td class="px-6 py-5"><span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs {{ match($order->status) { 'delivered' => 'border-emerald-400/20 bg-emerald-400/10 text-emerald-700', 'cancelled' => 'border-rose-400/20 bg-rose-400/10 text-rose-700', 'processing' => 'border-violet-400/20 bg-violet-400/10 text-violet-700', default => 'border-amber-400/20 bg-amber-400/10 text-amber-700' } }}"><span class="text-[7px]">●</span>{{ ucfirst($order->status) }}</span></td><td class="px-6 py-5 text-slate-600">{{ $order->created_at->format('d M, Y') }}</td></tr>@empty<tr><td colspan="5" class="px-6 py-14 text-center text-slate-600">No orders yet. Your newest orders will appear here.</td></tr>@endforelse</tbody></table></div></section>
+<div class="mt-6 flex flex-wrap justify-between gap-3 text-xs text-slate-600"><span>PSS AUTO & CONSTRUCTION GROUP <span class="mx-2">/</span> ADMINISTRATION</span><a href="{{ route('admin.activity.index') }}" class="hover:text-cyan-700">Review activity logs ↗</a></div>
 @endsection

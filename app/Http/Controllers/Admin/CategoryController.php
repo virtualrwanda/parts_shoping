@@ -12,15 +12,15 @@ class CategoryController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $categories = Category::with('parent')
-            ->withCount('products')
-            ->orderBy('order')
-            ->latest()
-            ->paginate(15);
-
-        return view('admin.categories.index', compact('categories'));
+        return \App\Support\AdminListing::render($request, Category::with('parent')->withCount('products'),
+            'admin.categories.index', 'categories', ['name', 'slug'],
+            ['created_at' => 'Created date', 'name' => 'Category name', 'order' => 'Display order'],
+            ['ID' => fn ($c) => $c->id, 'Name' => fn ($c) => $c->name, 'Slug' => fn ($c) => $c->slug,
+             'Parent' => fn ($c) => $c->parent?->name, 'Products' => fn ($c) => $c->products_count,
+             'Status' => fn ($c) => $c->is_active ? 'Active' : 'Inactive'],
+            ['field' => 'is_active', 'label' => 'Visibility', 'options' => ['1' => 'Active', '0' => 'Inactive']]);
     }
 
     /**

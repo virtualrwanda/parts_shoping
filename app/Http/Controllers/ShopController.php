@@ -14,17 +14,18 @@ class ShopController extends Controller
 {
     public static function paymentMethods(): array
     {
-        return config('shop.payment_methods') + (\App\Services\Pawapay::available() ? ['pawapay' => 'MTN Mobile Money via pawaPay'] : []);
+        return config('shop.payment_methods') + (\App\Services\Pawapay::available() ? ['pawapay' => 'MTN Mobile Money via pawaPay'] : [])
+            + (\App\Services\Momo::available() ? ['mtn_momo' => 'MTN Mobile Money (direct)'] : []);
     }
     public function index(Request $request)
     {
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'category' => 'nullable|in:vehicle-parts,construction',
             'min_price' => 'nullable|integer|min:0', 'max_price' => 'nullable|integer|min:0',
             'in_stock' => 'nullable|boolean', 'sort' => 'nullable|in:featured,newest,price_asc,price_desc,rating']);
-        $search = $filters['q'] ?? '';
+        $search = trim($filters['q'] ?? '');
         $category = $filters['category'] ?? '';
         $query = Product::with('category')->withAvg('reviews', 'rating')->withCount('reviews')->storeReady()
-            ->when($search, fn ($q) => $q->where(function ($q) use ($search) {
+            ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%'.$search.'%')->orWhere('description', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%');
             }))
             ->when($category, fn ($q) => $q->where('category_type', $category))
@@ -41,7 +42,10 @@ class ShopController extends Controller
         $bannerProducts = (clone $query)->reorder()->where(fn ($q) => $q->where('stock', '>', 0)->orWhere('type', 'service'))
             ->inRandomOrder()->limit(3)->get();
         $products = $query->orderByDesc('id')->paginate(12)->withQueryString();
-        return view('shop.home', compact('products', 'search', 'category', 'bannerProducts'));
+        $equipmentListings = DB::table('machine_listings')->whereNull('deleted_at')->orderBy('name')->get();
+        $heroSlides = \App\Models\HeroSlide::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $heroSettings = DB::table('hero_settings')->find(1);
+        return view('shop.home', compact('products', 'search', 'category', 'bannerProducts', 'equipmentListings', 'heroSlides', 'heroSettings'));
     }
 
     private function cartLines(Request $request): array
@@ -194,7 +198,7 @@ class ShopController extends Controller
         });
         $request->session()->forget(['cart', 'checkout_token', 'coupon']);
         $message = (float) $order->total === 0.0 ? 'Order confirmed. No payment is due.'
-            : ($order->payment_method === 'pawapay' ? 'Order placed. Complete your pawaPay payment below.' : 'Order placed. Payment is due on delivery.');
+            : (in_array($order->payment_method, ['pawapay', 'mtn_momo'], true) ? 'Order placed. Complete your mobile money payment below.' : 'Order placed. Payment is due on delivery.');
         return redirect()->route('orders.show', $order)->with('success', $message);
     }
 

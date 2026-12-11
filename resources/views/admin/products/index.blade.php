@@ -3,20 +3,21 @@
 @section('title', 'Products')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="flex flex-wrap gap-3 justify-between items-center mb-4">
     <h1>Products</h1>
-    <a href="{{ route('admin.products.create') }}" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Add Product
+    <a href="{{ route('admin.products.create') }}" class="ui-button ui-primary">
+        <span aria-hidden="true">+</span> Add Product
     </a>
 </div>
 
 @if(session('success'))
-<div class="alert alert-success">{{ session('success') }}</div>
+<div class="ui-alert ui-alert-success">{{ session('success') }}</div>
 @endif
 
-<div class="card">
-    <div class="card-body">
-        <table class="table table-striped">
+@include('admin.layouts.report')
+<div class="ui-panel">
+    <div class="ui-panel-body">
+        <div class="ui-table-scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table class="ui-table ui-striped">
             <thead>
                 <tr>
                     <th>#</th>
@@ -50,37 +51,37 @@
                     <td>
                         @if($product->sale_price)
                             <del>{{ \App\Support\Money::format($product->price) }}</del>
-                            <span class="text-success">{{ \App\Support\Money::format($product->sale_price) }}</span>
+                            <span class="text-emerald-700">{{ \App\Support\Money::format($product->sale_price) }}</span>
                         @else
                             {{ \App\Support\Money::format($product->price) }}
                         @endif
                     </td>
                     <td>
-                        <span class="badge bg-{{ $product->stock > 10 ? 'success' : ($product->stock > 0 ? 'warning' : 'danger') }}">
+                        <span class="ui-badge bg-{{ $product->stock > 10 ? 'success' : ($product->stock > 0 ? 'warning' : 'danger') }}">
                             {{ $product->stock }}
                         </span>
                     </td>
                     <td>
-                        <span class="badge bg-info">
+                        <span class="ui-badge bg-info">
                             {{ count($product->images ?? []) }} images
                         </span>
                     </td>
                     <td>
-                        <span class="badge bg-{{ $product->is_active ? 'success' : 'danger' }}">
+                        <span class="ui-badge bg-{{ $product->is_active ? 'success' : 'danger' }}">
                             {{ $product->is_active ? 'Active' : 'Inactive' }}
                         </span>
                         @if($product->is_featured)
-                            <span class="badge bg-warning">Featured</span>
+                            <span class="ui-badge bg-warning">Featured</span>
                         @endif
                     </td>
                     <td>
-                        <a href="{{ route('admin.products.edit', $product) }}" class="btn btn-sm btn-warning">
-                            <i class="fas fa-edit"></i>
+                        <a href="{{ route('admin.products.edit', $product) }}" aria-label="Edit" class="ui-button ui-small ui-warning">
+                            <span aria-hidden="true">✎</span>
                         </a>
-                        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" class="d-inline">
+                        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" class="inline-block">
                             @csrf @method('DELETE')
-                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this product?')">
-                                <i class="fas fa-trash"></i>
+                            <button type="submit" aria-label="Delete" class="ui-button ui-small ui-danger" onclick="return confirm('Delete this product?')">
+                                <span aria-hidden="true">×</span>
                             </button>
                         </form>
                     </td>
@@ -91,7 +92,7 @@
                 </tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         {{ $products->links() }}
     </div>
 </div>

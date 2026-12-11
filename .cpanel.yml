@@ -1,4 +1,4 @@
 ---
 deployment:
   tasks:
-    - /bin/bash /home/pssautor/public_html/deploy-cpanel.sh
+    - /bin/bash /home/pssautor/repositories/pssauto/deploy-cpanel.sh

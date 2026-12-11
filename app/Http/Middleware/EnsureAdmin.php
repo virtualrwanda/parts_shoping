@@ -9,7 +9,7 @@ class EnsureAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        abort_unless($request->user()?->isAdmin(), 403);
         if ($request->session()->get('admin_verified_id') !== $request->user()->id) {
             \Illuminate\Support\Facades\Auth::logout();
             $request->session()->invalidate();
